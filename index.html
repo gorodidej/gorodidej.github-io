@@ -16,8 +16,14 @@
         border-radius: 10px; backdrop-filter: blur(8px); max-width: min(360px, calc(100vw - 24px));
         box-shadow: 0 6px 24px rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.08);
         font-size: 12px; line-height: 1.45;
+        max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain;
     }
-    #ui h1 { font-size: 13px; margin: 0 0 8px; font-weight: 700; letter-spacing: .02em; color: #e5e9f0; }
+    #ui-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    #ui h1 { font-size: 13px; margin: 0; font-weight: 700; letter-spacing: .02em; color: #e5e9f0; }
+    #btn-hide { padding: 1px 8px 3px; font-size: 14px; line-height: 1.1; }
+    #show-btn { display: none; position: fixed; top: 12px; left: 12px; z-index: 12; }
+    body.ui-hidden #ui { display: none; }
+    body.ui-hidden #show-btn { display: inline-flex; align-items: center; gap: 6px; }
     .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
     .btn {
         appearance: none; border: 1px solid rgba(255,255,255,.14); background: #2563eb; color: #fff;
@@ -35,11 +41,29 @@
     #stats { color: #9ca3af; font-size: 11px; margin-top: 4px; font-variant-numeric: tabular-nums; }
     .hint { color: #cbd5e1; font-size: 11px; margin-top: 6px; line-height: 1.5; }
     .hint b { color: #fff; }
-    #hidden-note { display: none; position: fixed; top: 12px; left: 12px; z-index: 10; color: #cbd5e1;
-        background: rgba(12,15,22,.7); padding: 6px 10px; border-radius: 8px; font-size: 11px; }
-    #ui.hidden { display: none; }
-    #ui.hidden ~ #hidden-note { display: block; }
+    #hidden-note { display: none; }
     @media (max-width: 520px) { #ui { font-size: 11px; padding: 8px 10px; } .btn { padding: 5px 8px; font-size: 11px; } }
+
+    /* ── список моделей / настройки GitHub ── */
+    select, input[type="text"], input[type="url"] {
+        appearance: none; -webkit-appearance: none; background: rgba(255,255,255,.09); color: #fff;
+        border: 1px solid rgba(255,255,255,.16); border-radius: 7px; padding: 6px 8px;
+        font: inherit; font-size: 12px; min-width: 0; outline: none;
+    }
+    input[type="text"]:focus, input[type="url"]:focus, select:focus { border-color: #38bdf8; }
+    select option, select optgroup { background: #161b23; color: #fff; }
+    input::placeholder { color: #8b98a8; }
+    #model-select { flex: 1 1 130px; max-width: 100%; text-overflow: ellipsis; }
+    #btn-refresh-models { padding: 6px 9px; }
+    #models-status { color: #94a3b8; font-size: 11px; margin: 0 0 6px; line-height: 1.4; word-break: break-word; }
+    #models-status.err { color: #fca5a5; }
+    details#gh-settings { margin-top: 2px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 6px; }
+    details#gh-settings summary { cursor: pointer; color: #93c5fd; font-weight: 600; font-size: 11px; outline: none; }
+    details#gh-settings[open] summary { margin-bottom: 6px; }
+    .field { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+    .field input { flex: 1 1 0; width: 100%; }
+    .field .btn { flex: 0 0 auto; }
+    details .hint { margin-top: 2px; }
 
     #overlay {
         position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
@@ -107,15 +131,51 @@
 <div id="crosshair"></div>
 
 <div id="ui">
-    <h1>3D Прогулка по модели</h1>
+    <div id="ui-head">
+        <h1>3D Прогулка по модели</h1>
+        <button class="btn ghost" id="btn-hide" title="Скрыть панель (H)">–</button>
+    </div>
+    <div class="row">
+        <select id="model-select" title="Модели из репозитория GitHub и из models.json">
+            <option value="">— список моделей —</option>
+        </select>
+        <button class="btn" id="btn-open-selected">Открыть</button>
+        <button class="btn ghost" id="btn-refresh-models" title="Перечитать список моделей">⟳</button>
+    </div>
+    <div id="models-status">Список моделей…</div>
     <div class="row">
         <button class="btn green" id="btn-river">RIVER2023</button>
         <button class="btn ghost" id="btn-3333">3333.glb</button>
         <label class="btn" style="background:#2563eb">
-            Выбрать .GLB
+            .GLB с диска
             <input type="file" id="file-input" accept=".glb,.gltf,model/gltf-binary,model/gltf+json">
         </label>
     </div>
+    <details id="gh-settings">
+        <summary>Модели из репозитория GitHub</summary>
+        <div class="field">
+            <input type="text" id="gh-owner" placeholder="владелец" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <span>/</span>
+            <input type="text" id="gh-repo" placeholder="репозиторий" autocapitalize="off" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+            <input type="text" id="gh-branch" placeholder="ветка (main)" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <button class="btn ghost" id="btn-gh-save">Сохранить</button>
+        </div>
+        <div class="field">
+            <input type="url" id="glb-url" placeholder="https://…/model.glb" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <button class="btn" id="btn-open-url">Загрузить</button>
+        </div>
+        <div class="hint">
+            Укажите <b>публичный</b> репозиторий — список <b>.glb</b> подтянется через GitHub API,
+            файлы читаются с raw.githubusercontent.com (если он не отвечает — с зеркала jsDelivr).<br>
+            Если рядом с HTML лежит <b>models.json</b>, он тоже используется — это работает на любом
+            хостинге и без API:<br>
+            <code>{"models": ["RIVER2023.glb", {"name": "Город", "url": "models/city.glb"}]}</code><br>
+            Прямую ссылку на файл (GitHub Pages, raw, jsDelivr) можно вставить в поле выше.
+            Приватный репозиторий без токена не читается — сделайте его публичным.
+        </div>
+    </details>
     <div class="row">
         <button class="btn ghost" id="btn-inside">Спавн внутрь</button>
         <button class="btn ghost" id="btn-top">Спавн наверх</button>
@@ -134,7 +194,7 @@
         <b>Телефон:</b> слева джойстик, справа поворот камеры, кнопка «Прыжок».
     </div>
 </div>
-<div id="hidden-note">Нажмите <b>H</b>, чтобы вернуть панель</div>
+<button class="btn ghost" id="show-btn" title="Показать панель (H)">☰ Панель</button>
 
 <div id="overlay">
     <div class="box">
@@ -170,6 +230,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { Octree } from 'three/addons/math/Octree.js';
 import { Capsule } from 'three/addons/math/Capsule.js';
 
@@ -191,7 +252,17 @@ function setProgress(p, text) {
     if (text !== undefined) overlaySub.textContent = text;
     bar.style.width = Math.max(0, Math.min(100, p * 100)).toFixed(1) + '%';
 }
-function hideOverlay() { overlay.classList.add('hide'); setTimeout(() => { overlay.style.display = 'none'; }, 500); }
+let overlayHideTimer = 0;
+function hideOverlay() {
+    overlay.classList.add('hide');
+    clearTimeout(overlayHideTimer);
+    overlayHideTimer = setTimeout(() => { overlay.style.display = 'none'; }, 500);
+}
+function revealOverlay() {
+    clearTimeout(overlayHideTimer);
+    overlay.style.display = 'flex';
+    overlay.classList.remove('hide');
+}
 function showError(msg) {
     errorBox.style.display = 'block';
     errorBox.textContent = String(msg);
@@ -261,6 +332,15 @@ let extraScale = 1;            // множитель пользователя
 let lastLoadError = '';
 
 const loader = new GLTFLoader();
+
+// ── Draco: модели, сжатые через KHR_draco_mesh_compression ──
+// Декодер лежит рядом с сайтом (vendor/addons/libs/draco/gltf/), интернет не нужен.
+const DRACO_PATH = './vendor/addons/libs/draco/gltf/';
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath(DRACO_PATH);   // обязателен завершающий слэш
+dracoLoader.setDecoderConfig({ type: 'wasm' }); // быстрый WASM-декодер; при отсутствии WebAssembly DRACOLoader сам возьмёт JS
+dracoLoader.setWorkerLimit(2);            // 2 воркера: декодирование в фоне, без фризов
+loader.setDRACOLoader(dracoLoader);
 
 function disposeModel() {
     if (!model) return;
@@ -362,8 +442,10 @@ async function rescaleModel(factor) {
 
 async function loadModel(source, label) {
     if (model) { setStatus('Загрузка: ' + label); }
-    overlay.style.display = 'flex';
-    overlay.classList.remove('hide');
+    lastLoadError = '';
+    errorBox.style.display = 'none';
+    errorBox.textContent = '';
+    revealOverlay();
     setProgress(0, 'Загрузка: ' + label);
     setStatus('Загрузка: ' + label);
 
@@ -380,11 +462,25 @@ async function loadModel(source, label) {
     } catch (err) {
         console.warn('Не удалось загрузить', source, err);
         lastLoadError = (err && (err.message || err.type)) ? String(err.message || err.type) : String(err);
-        if (/DRACOLoader|draco/i.test(lastLoadError)) {
-            showError('Модель сжата Draco — нужен DRACOLoader (эта версия его не содержит). Экспортируйте .glb без сжатия Draco.');
+        hideOverlay();
+        setProgress(0, '');
+        if (/draco/i.test(lastLoadError)) {
+            showError('Не удалось распаковать Draco-модель. Проверьте, что рядом с HTML есть папка ' +
+                'vendor/addons/libs/draco/gltf/ (драйверы draco_wasm_wrapper.js и draco_decoder.wasm). ' +
+                'Подробности: ' + lastLoadError);
+        } else if (/^https?:/i.test(String(source))) {
+            showError('Не удалось скачать модель по ссылке: ' + source + '\n' +
+                'Проверьте, что файл существует и отдаётся с CORS (raw.githubusercontent.com и GitHub Pages подходят).\n' +
+                'Ответ загрузчика: ' + lastLoadError);
         }
+        setStatus('Не удалось загрузить: ' + label + (lastLoadError ? ' — ' + lastLoadError : ''));
         return false;
     }
+
+    // какие расширения использовала модель (для статуса)
+    let extUsed = [];
+    try { extUsed = (gltf.parser && gltf.parser.json && gltf.parser.json.extensionsUsed) || []; } catch (e) {}
+    const usedDraco = extUsed.indexOf('KHR_draco_mesh_compression') !== -1;
 
     setProgress(0.75, 'Подготовка сцены…');
     disposeModel();
@@ -436,10 +532,356 @@ async function loadModel(source, label) {
 
     setProgress(1, 'Готово');
     hideOverlay();
-    setStatus(`Готово: ${label} · ${modelStats.tris.toLocaleString('ru-RU')} треуг. · масштаб ×${autoScale.toFixed(2)} · коллизии ${Math.round(ms)} мс`);
+    setStatus(`Готово: ${label} · ${modelStats.tris.toLocaleString('ru-RU')} треуг. · масштаб ×${autoScale.toFixed(2)} · коллизии ${Math.round(ms)} мс` +
+        (usedDraco ? ' · Draco ✓' : ''));
     document.title = '3D Прогулка — ' + label;
     return true;
 }
+
+// ─────────────────── Список моделей: GitHub-репозиторий / models.json ───────────────────
+const GH_CFG_KEY = 'dsh3d.ghcfg.v1';
+const GH_LIST_KEY = 'dsh3d.ghlist.v1';
+const GH_CACHE_TTL = 10 * 60 * 1000;
+const MANIFEST_NAMES = ['models.json', 'models/models.json'];
+
+const ghOwnerEl = document.getElementById('gh-owner');
+const ghRepoEl = document.getElementById('gh-repo');
+const ghBranchEl = document.getElementById('gh-branch');
+const modelSelect = document.getElementById('model-select');
+const modelsStatusEl = document.getElementById('models-status');
+
+let modelItems = [];        // [{ name, url, size, source }]
+let manifestDefault = '';   // модель по умолчанию из models.json
+let refreshTask = null;
+
+function enc(s) { return encodeURIComponent(String(s)); }
+function encPath(p) { return String(p).split('/').map(encodeURIComponent).join('/'); }
+function decodeSafe(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+
+function safeJson(key, fallback) {
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const v = JSON.parse(raw);
+        return v == null ? fallback : v;
+    } catch (e) { return fallback; }
+}
+
+function errText(e) {
+    if (!e) return 'неизвестная ошибка';
+    if (typeof e === 'string') return e;
+    return String(e.message || e);
+}
+
+// Если страница открыта как GitHub Pages — угадываем owner/repo по адресу.
+function pageRepoInfo() {
+    if (!/\.github\.io$/i.test(location.hostname)) return null;
+    const owner = location.hostname.split('.')[0].toLowerCase();
+    const segs = location.pathname.split('/').filter(Boolean);
+    const repo = (segs.length ? decodeURIComponent(segs[0]) : owner + '.github.io').toLowerCase();
+    const root = location.origin + '/' + (segs.length ? encodeURIComponent(segs[0]) + '/' : '');
+    return { owner: owner, repo: repo, root: root };
+}
+
+function normalizeCfg(cfg) {
+    let owner = String(cfg.owner || '').trim().replace(/^@/, '').replace(/^https?:\/\/[^/]+\//i, '');
+    let repo = String(cfg.repo || '').trim();
+    // поддержка ввода "owner/repo" в одно поле, а также полного URL репозитория
+    const m = repo.match(/github\.com\/([^/]+)\/([^/#?]+)/i) || repo.match(/^([^/]+)\/([^/]+)$/);
+    if (m) { owner = owner || m[1]; repo = m[2]; }
+    repo = repo.replace(/\.git$/i, '').replace(/\/+$/, '');
+    const branch = String(cfg.branch || '').trim() || 'main';
+    return { owner: owner, repo: repo, branch: branch };
+}
+
+function savedCfg() {
+    const page = pageRepoInfo();
+    const base = { owner: page ? page.owner : '', repo: page ? page.repo : '', branch: 'main' };
+    const stored = safeJson(GH_CFG_KEY, {});
+    const cfg = normalizeCfg(Object.assign(base, stored));
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('gh')) {
+        const m = qs.get('gh').split('/');
+        if (m[0]) cfg.owner = m[0];
+        if (m[1]) cfg.repo = m[1];
+    }
+    if (qs.get('ghbranch')) cfg.branch = qs.get('ghbranch');
+    return cfg;
+}
+
+function saveRepoConfig(cfg) {
+    try { localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+}
+
+function applyCfgToInputs(cfg) {
+    ghOwnerEl.value = cfg.owner || '';
+    ghRepoEl.value = cfg.repo || '';
+    ghBranchEl.value = cfg.branch || 'main';
+}
+
+function setModelsStatus(text, isError) {
+    modelsStatusEl.textContent = text;
+    modelsStatusEl.classList.toggle('err', !!isError);
+}
+
+// URL файла внутри репозитория. raw.githubusercontent.com отдаёт CORS и не зависит
+// от того, из какой папки (root/docs) опубликован GitHub Pages.
+function modelUrlFor(cfg, path) {
+    return `https://raw.githubusercontent.com/${enc(cfg.owner)}/${enc(cfg.repo)}/${enc(cfg.branch)}/${encPath(path)}`;
+}
+
+// Зеркало jsDelivr — на случай, если raw.githubusercontent.com недоступен.
+function mirrorUrl(url) {
+    const m = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/.exec(url);
+    if (!m) return '';
+    return `https://cdn.jsdelivr.net/gh/${m[1]}/${m[2]}@${m[3]}/${m[4]}`;
+}
+
+async function loadModelSmart(item) {
+    const ok = await loadModel(item.url, item.name || item.url);
+    if (ok) return true;
+    const mirror = mirrorUrl(item.url);
+    if (!mirror) return false;
+    setModelsStatus('Основная ссылка не сработала, пробую зеркало jsDelivr…');
+    return loadModel(mirror, (item.name || item.url) + ' (jsDelivr)');
+}
+
+async function ghApi(path) {
+    const res = await fetch('https://api.github.com' + path, {
+        headers: { 'Accept': 'application/vnd.github+json' }
+    });
+    if (res.status === 403 || res.status === 429) {
+        const reset = res.headers.get('x-ratelimit-reset');
+        throw new Error('GitHub API: превышен лимит запросов' +
+            (reset ? ', лимит сбросится в ' + new Date(Number(reset) * 1000).toLocaleTimeString('ru-RU') : ''));
+    }
+    if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        const err = new Error('GitHub API ' + res.status + (res.statusText ? ' ' + res.statusText : '') +
+            (body ? ' — ' + body.replace(/\s+/g, ' ').slice(0, 200) : ''));
+        err.status = res.status;
+        throw err;
+    }
+    return res.json();
+}
+
+async function githubModelList(cfg) {
+    let c = normalizeCfg(cfg);
+    if (!c.owner || !c.repo) throw new Error('не указан репозиторий GitHub');
+    const readTree = (branch) => ghApi(`/repos/${enc(c.owner)}/${enc(c.repo)}/git/trees/${enc(branch)}?recursive=1`);
+    const extract = (tree) => (tree.tree || [])
+        .filter((n) => n.type === 'blob' && /\.(glb|gltf)$/i.test(n.path))
+        .map((n) => ({ name: n.path, url: modelUrlFor(c, n.path), size: n.size || 0, source: 'github' }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+
+    let tree;
+    try {
+        tree = await readTree(c.branch);
+    } catch (e) {
+        if (e.status !== 404) throw e;
+        const info = await ghApi(`/repos/${enc(c.owner)}/${enc(c.repo)}`);
+        c = Object.assign({}, c, { branch: info.default_branch || 'main' });
+        tree = await readTree(c.branch);
+    }
+    let items = extract(tree);
+
+    // GitHub Pages иногда публикуется из ветки gh-pages, а не из ветки по умолчанию.
+    if (!items.length) {
+        for (const b of ['gh-pages', 'main', 'master']) {
+            if (b === c.branch) continue;
+            try {
+                const alt = await readTree(b);
+                const next = extract(alt);
+                if (next.length) {
+                    c = Object.assign({}, c, { branch: b });
+                    items = next;
+                    break;
+                }
+            } catch (e) {
+                if (e.status && e.status !== 404) throw e;
+            }
+        }
+    }
+    return { cfg: c, items: items };
+}
+
+// models.json: массив строк/объектов либо { "default": "...", "models": [...] }
+async function manifestModelList() {
+    for (const rel of MANIFEST_NAMES) {
+        let res;
+        try { res = await fetch(rel, { cache: 'no-cache' }); } catch (e) { continue; }
+        if (!res.ok) continue;
+        let json;
+        try { json = await res.json(); } catch (e) { console.warn('models.json: некорректный JSON', e); continue; }
+        const base = new URL(rel, location.href);
+        const raw = Array.isArray(json) ? json : (json && Array.isArray(json.models) ? json.models : []);
+        const items = [];
+        for (const it of raw) {
+            let name, url;
+            if (typeof it === 'string') { name = it; url = it; }
+            else if (it && typeof it === 'object') { name = it.name || it.file || it.url; url = it.url || it.file || it.name; }
+            if (!url) continue;
+            const prefix = (json && typeof json.base === 'string') ? json.base : '';
+            const full = (/^(https?:)?\/\//i.test(url) || url.startsWith('/')) ? url : prefix.replace(/\/?$/, '/') + url;
+            items.push({ name: String(name || url), url: new URL(full, base).href, size: Number(it && it.size) || 0, source: 'manifest' });
+        }
+        const def = (json && typeof json.default === 'string') ? new URL(json.default, base).href : '';
+        return { items: items, def: def };
+    }
+    return { items: [], def: '' };
+}
+
+function mergeModelItems(groups) {
+    const map = new Map();
+    for (const list of groups) {
+        for (const it of list) {
+            if (!it || !it.url) continue;
+            const prev = map.get(it.url);
+            if (!prev) { map.set(it.url, Object.assign({}, it)); continue; }
+            if (!prev.size && it.size) prev.size = it.size;
+            if (!prev.name && it.name) prev.name = it.name;
+        }
+    }
+    return Array.from(map.values());
+}
+
+function renderModelList() {
+    const prev = modelSelect.value;
+    modelSelect.innerHTML = '';
+    if (!modelItems.length) {
+        const o = document.createElement('option');
+        o.value = '';
+        o.textContent = '— моделей не найдено —';
+        modelSelect.appendChild(o);
+        return;
+    }
+    const groups = [
+        { key: 'github', label: 'GitHub-репозиторий' },
+        { key: 'manifest', label: 'models.json' },
+        { key: 'local', label: 'рядом с сайтом' }
+    ];
+    for (const g of groups) {
+        const list = modelItems.filter((it) => (it.source || 'local') === g.key);
+        if (!list.length) continue;
+        const og = document.createElement('optgroup');
+        og.label = g.label;
+        for (const it of list) {
+            const o = document.createElement('option');
+            o.value = it.url;
+            o.textContent = it.name + (it.size ? ' · ' + (it.size / 1048576).toFixed(1) + ' МБ' : '');
+            og.appendChild(o);
+        }
+        modelSelect.appendChild(og);
+    }
+    if (prev && modelItems.some((it) => it.url === prev)) modelSelect.value = prev;
+    else modelSelect.selectedIndex = 0;
+}
+
+function refreshModelList(force) {
+    if (refreshTask) return refreshTask;
+    refreshTask = refreshModelListNow(force).finally(() => { refreshTask = null; });
+    return refreshTask;
+}
+
+async function refreshModelListNow(force) {
+    const cfg = normalizeCfg({ owner: ghOwnerEl.value, repo: ghRepoEl.value, branch: ghBranchEl.value });
+    const cfgKey = (cfg.owner + '/' + cfg.repo).toLowerCase();
+    const cache = safeJson(GH_LIST_KEY, null);
+    const cacheKey = cache && cache.cfg ? (String(cache.cfg.owner) + '/' + String(cache.cfg.repo)).toLowerCase() : '';
+    if (!force && cache && cacheKey === cfgKey && Date.now() - (cache.ts || 0) < GH_CACHE_TTL) {
+        if (!modelItems.length && Array.isArray(cache.items)) modelItems = cache.items;
+        if (modelItems.length) {
+            renderModelList();
+            setModelsStatus(`Список: ${modelItems.length} моделей (кеш)`);
+        }
+        return;
+    }
+
+    setModelsStatus('Читаю список моделей' + (cfg.owner && cfg.repo ? ` (${cfg.owner}/${cfg.repo}@${cfg.branch})` : '') + '…');
+    try {
+        const [manifestRes, ghRes] = await Promise.allSettled([
+            manifestModelList(),
+            (cfg.owner && cfg.repo)
+                ? githubModelList(cfg)
+                : Promise.reject(new Error('репозиторий GitHub не задан'))
+        ]);
+        const manifest = manifestRes.status === 'fulfilled' ? manifestRes.value : { items: [], def: '' };
+        const gh = ghRes.status === 'fulfilled' ? ghRes.value : { items: [], cfg: cfg };
+        const errors = [];
+        if (manifestRes.status === 'rejected') errors.push('models.json: ' + errText(manifestRes.reason));
+        if (ghRes.status === 'rejected' && cfg.owner && cfg.repo) errors.push(errText(ghRes.reason));
+
+        const merged = mergeModelItems([manifest.items || [], gh.items || []]);
+        if (merged.length) {
+            modelItems = merged;
+            if (manifest.def) manifestDefault = manifest.def;
+            const usedCfg = (gh.items && gh.items.length) ? gh.cfg : cfg;
+            applyCfgToInputs(usedCfg);
+            saveRepoConfig(usedCfg);
+            try {
+                localStorage.setItem(GH_LIST_KEY, JSON.stringify({ ts: Date.now(), cfg: usedCfg, items: modelItems, manifestDefault: manifestDefault }));
+            } catch (e) {}
+            renderModelList();
+            setModelsStatus(`Найдено моделей: ${modelItems.length}` +
+                (gh.items && gh.items.length ? ` · GitHub ${usedCfg.owner}/${usedCfg.repo}@${usedCfg.branch}` : '') +
+                (errors.length ? ' · ' + errors[0] : ''));
+        } else {
+            if (!modelItems.length) renderModelList();
+            if (!cfg.owner || !cfg.repo) {
+                setModelsStatus('Модели из GitHub не подключены: откройте настройки ниже и укажите репозиторий.');
+            } else {
+                setModelsStatus('Список не получен: ' + (errors.join(' · ') || 'ничего не найдено') +
+                    '. Проверьте репозиторий/ветку или положите models.json рядом с HTML.', true);
+            }
+        }
+    } catch (e) {
+        console.error(e);
+        setModelsStatus('Ошибка списка моделей: ' + errText(e), true);
+    }
+}
+
+function openModelFromList() {
+    const url = modelSelect.value;
+    if (!url) {
+        setModelsStatus('Модель не выбрана — обновите список кнопкой ⟳.', true);
+        document.getElementById('gh-settings').open = true;
+        return;
+    }
+    const item = modelItems.find((it) => it.url === url);
+    const label = (item && item.name) || decodeSafe(url.split('/').pop() || url);
+    loadModelSmart(item || { url: url, name: label });
+}
+
+function initModelList() {
+    const cfg = savedCfg();
+    applyCfgToInputs(cfg);
+    const cache = safeJson(GH_LIST_KEY, null);
+    if (cache && Array.isArray(cache.items) && cache.items.length) {
+        const cacheCfg = cache.cfg || {};
+        const same = String(cacheCfg.owner || '') === cfg.owner && String(cacheCfg.repo || '') === cfg.repo;
+        if (!same) return;
+        modelItems = cache.items;
+        manifestDefault = cache.manifestDefault || '';
+        renderModelList();
+        setModelsStatus(`Список из кеша: ${modelItems.length} моделей`);
+    }
+}
+
+// ─────────────────────────────── Панель: скрыть/показать ───────────────────────────────
+const UI_KEY = 'dsh3dpano.uiHidden';
+
+function setUiVisible(visible) {
+    document.body.classList.toggle('ui-hidden', !visible);
+    try { localStorage.setItem(UI_KEY, visible ? '0' : '1'); } catch (e) {}
+}
+
+function isUiVisible() { return !document.body.classList.contains('ui-hidden'); }
+
+document.getElementById('btn-hide').addEventListener('click', () => setUiVisible(false));
+document.getElementById('show-btn').addEventListener('click', () => setUiVisible(true));
+
+// восстанавливаем состояние панели после перезагрузки
+try { if (localStorage.getItem(UI_KEY) === '1') setUiVisible(false); } catch (e) {}
 
 // ─────────────────────────────── Ввод ───────────────────────────────
 const LOOK_SENS = 0.0022;
@@ -448,7 +890,7 @@ const KEYMAP = {
 };
 
 window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyH') { ui.classList.toggle('hidden'); return; }
+    if (e.code === 'KeyH') { setUiVisible(!isUiVisible()); return; }
     if (e.code === 'KeyF') { setFly(!flyMode); return; }
     if (e.code === 'KeyR') { placePlayer(spawnPoint); setStatus('Респавн'); return; }
     if (e.code === 'Space') { keys.space = true; e.preventDefault(); return; }
@@ -657,6 +1099,31 @@ function setFly(on) {
 document.getElementById('btn-river').addEventListener('click', () => loadModel('RIVER2023.glb', 'RIVER2023.glb'));
 document.getElementById('btn-3333').addEventListener('click', () => loadModel('3333.glb', '3333.glb'));
 
+document.getElementById('btn-open-selected').addEventListener('click', openModelFromList);
+modelSelect.addEventListener('dblclick', openModelFromList);
+document.getElementById('btn-refresh-models').addEventListener('click', () => refreshModelList(true));
+document.getElementById('btn-gh-save').addEventListener('click', () => {
+    const cfg = normalizeCfg({ owner: ghOwnerEl.value, repo: ghRepoEl.value, branch: ghBranchEl.value });
+    if (!cfg.owner || !cfg.repo) { setModelsStatus('Укажите владельца и название репозитория.', true); return; }
+    saveRepoConfig(cfg);
+    applyCfgToInputs(cfg);
+    refreshModelList(true);
+});
+
+const glbUrlEl = document.getElementById('glb-url');
+function openUrlFromInput() {
+    let url = glbUrlEl.value.trim();
+    if (!url) { setModelsStatus('Вставьте ссылку на .glb или .gltf', true); return; }
+    if (!/^(https?:|\.{0,2}\/)/i.test(url)) {
+        if (/\.(glb|gltf)(\?.*)?$/i.test(url)) url = 'https://' + url.replace(/^\/+/, '');
+        else { setModelsStatus('Похоже, это не ссылка на модель.', true); return; }
+    }
+    loadModel(url, decodeSafe(url.split('?')[0].split('/').pop() || url));
+}
+document.getElementById('btn-open-url').addEventListener('click', openUrlFromInput);
+glbUrlEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openUrlFromInput(); } });
+modelSelect.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openModelFromList(); } });
+
 const fileInput = document.getElementById('file-input');
 fileInput.addEventListener('change', () => {
     const f = fileInput.files && fileInput.files[0];
@@ -729,7 +1196,7 @@ function animate() {
 // ─────────────────────────────── Старт ───────────────────────────────
 // отладочный доступ (используется автотестом, безвреден для пользователя)
 window.__app = {
-    THREE, scene, camera, renderer, keys,
+    THREE, scene, camera, renderer, keys, dracoLoader,
     get worldOctree() { return worldOctree; },
     get model() { return model; },
     get onFloor() { return playerOnFloor; },
@@ -737,26 +1204,49 @@ window.__app = {
     get velocity() { return playerVelocity; },
     get status() { return statusEl.textContent; },
     get spawn() { return spawnPoint; },
+    get models() { return modelItems; },
+    refreshModelList,
     loadModel, resetPlayer: placePlayer
 };
 
 (async function boot() {
     setStatus('Инициализация 3D…');
     setProgress(0.02, 'Инициализация 3D');
+    initModelList();
+    // список моделей читаем сразу и параллельно, не блокируя загрузку мира
+    refreshModelList(false).catch((e) => console.warn(e));
     const params = new URLSearchParams(location.search);
     const forced = params.get('model');
-    const candidates = forced ? [[forced, forced]] : [
-        ['RIVER2023.glb', 'RIVER2023.glb'],
-        ['3333.glb', '3333.glb'],
-        ['scene.glb', 'scene.glb']
-    ];
-    for (const [url, label] of candidates) {
-        const ok = await loadModel(url, label);
+    if (forced) {
+        const ok = await loadModel(forced, decodeSafe(forced.split('?')[0].split('/').pop() || forced));
+        if (ok) { requestAnimationFrame(animate); return; }
+    } else {
+        const candidates = [
+            ['RIVER2023.glb', 'RIVER2023.glb'],
+            ['3333.glb', '3333.glb'],
+            ['scene.glb', 'scene.glb']
+        ];
+        for (const [url, label] of candidates) {
+            const ok = await loadModel(url, label);
+            if (ok) { requestAnimationFrame(animate); return; }
+        }
+    }
+
+    // Стандартных имён нет (например, на GitHub Pages) — берём модель из репозитория/манифеста.
+    if (!modelItems.length && refreshTask) {
+        setProgress(0.1, 'Ищу модели в репозитории…');
+        try { await refreshTask; } catch (e) { console.warn(e); }
+    }
+    const pick = (manifestDefault && modelItems.find((it) => it.url === manifestDefault)) ||
+        modelItems[0] || (manifestDefault ? { name: 'models.json', url: manifestDefault } : null);
+    if (pick) {
+        const ok = await loadModelSmart(pick);
         if (ok) { requestAnimationFrame(animate); return; }
     }
+
     hideOverlay();
-    setStatus('Модель не загружена. Нажмите «Выбрать .GLB» или положите рядом RIVER2023.glb / 3333.glb.' +
-        (lastLoadError ? ' Причина: ' + lastLoadError : ''));
+    setStatus('Модель не загружена. Выберите модель в списке, нажмите «.GLB с диска»' +
+        ' или укажите ссылку в настройках GitHub.' + (lastLoadError ? ' Причина: ' + lastLoadError : ''));
     setProgress(0, '');
     requestAnimationFrame(animate);
 })();
